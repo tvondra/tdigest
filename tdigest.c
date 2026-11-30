@@ -1596,6 +1596,15 @@ tdigest_compacted(tdigest_t *digest)
 	return compacted;
 }
 
+/*
+ * Checks of the arguments passed by the user.
+ *
+ * An invalid argument is a mistake of the user, not of the extension, so it
+ * has to be reported by ereport() with a proper error code. A plain elog()
+ * would report it as an internal error (XX000), i.e. as something that is
+ * not supposed to happen and should be reported as a bug.
+ */
+
 /* check that the requested percentiles are valid */
 static void
 check_percentiles(const double *percentiles, int npercentiles)
@@ -1605,8 +1614,10 @@ check_percentiles(const double *percentiles, int npercentiles)
 	for (i = 0; i < npercentiles; i++)
 	{
 		if (!((percentiles[i] >= 0.0) && (percentiles[i] <= 1.0)))
-			elog(ERROR, "invalid percentile value %f, should be in [0.0, 1.0]",
-				 percentiles[i]);
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("invalid percentile value %f, should be in [0.0, 1.0]",
+							percentiles[i])));
 	}
 }
 
@@ -1614,23 +1625,31 @@ static void
 check_compression(int compression)
 {
 	if (compression < MIN_COMPRESSION || compression > MAX_COMPRESSION)
-		elog(ERROR, "invalid compression value %d", compression);
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("invalid compression value %d", compression)));
 }
 
 static void
 check_trim_values(double low, double high)
 {
 	if (!((low >= 0.0) && (low <= 1.0)))
-		elog(ERROR, "invalid low percentile value %f, should be in [0.0, 1.0]",
-			 low);
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("invalid low percentile value %f, should be in [0.0, 1.0]",
+						low)));
 
 	if (!((high >= 0.0) && (high <= 1.0)))
-		elog(ERROR, "invalid high percentile value %f, should be in [0.0, 1.0]",
-			 high);
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("invalid high percentile value %f, should be in [0.0, 1.0]",
+						high)));
 
 	if (low > high)
-		elog(ERROR, "invalid low/high percentile values %f/%f, should be low <= high",
-			 low, high);
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("invalid low/high percentile values %f/%f, should be low <= high",
+						low, high)));
 }
 
 /*
@@ -1668,7 +1687,9 @@ tdigest_add_double(PG_FUNCTION_ARGS)
 		MemoryContext	oldcontext;
 
 		if (PG_ARGISNULL(2))
-			elog(ERROR, "compression must not be NULL");
+			ereport(ERROR,
+					(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+					 errmsg("compression must not be NULL")));
 
 		compression = PG_GETARG_INT32(2);
 
@@ -1862,7 +1883,9 @@ tdigest_add_double_count(PG_FUNCTION_ARGS)
 		MemoryContext	oldcontext;
 
 		if (PG_ARGISNULL(3))
-			elog(ERROR, "compression must not be NULL");
+			ereport(ERROR,
+					(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+					 errmsg("compression must not be NULL")));
 
 		compression = PG_GETARG_INT32(3);
 
@@ -1886,8 +1909,10 @@ tdigest_add_double_count(PG_FUNCTION_ARGS)
 
 	/* can't add values with non-positive counts */
 	if (count <= 0)
-		elog(ERROR, "invalid count value %lld, must be a positive value",
-			 (long long) count);
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("invalid count value %lld, must be a positive value",
+						(long long) count)));
 
 	/*
 	 * When adding more values than would fit into an empty buffer (and
@@ -2350,7 +2375,9 @@ tdigest_add_double_increment(PG_FUNCTION_ARGS)
 
 	/* the flag determines whether the result gets compacted */
 	if (PG_ARGISNULL(3))
-		elog(ERROR, "compact flag must not be NULL");
+		ereport(ERROR,
+				(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+				 errmsg("compact flag must not be NULL")));
 
 	compact = PG_GETARG_BOOL(3);
 
@@ -2377,7 +2404,9 @@ tdigest_add_double_increment(PG_FUNCTION_ARGS)
 		 * t-digest value. Make sure the value was supplied.
 		 */
 		if (PG_ARGISNULL(2))
-			elog(ERROR, "compression value not supplied, but t-digest is NULL");
+			ereport(ERROR,
+					(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+					 errmsg("compression value not supplied, but t-digest is NULL")));
 
 		compression = PG_GETARG_INT32(2);
 
@@ -2432,7 +2461,9 @@ tdigest_add_double_array_increment(PG_FUNCTION_ARGS)
 
 	/* the flag determines whether the result gets compacted */
 	if (PG_ARGISNULL(3))
-		elog(ERROR, "compact flag must not be NULL");
+		ereport(ERROR,
+				(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+				 errmsg("compact flag must not be NULL")));
 
 	compact = PG_GETARG_BOOL(3);
 
@@ -2459,7 +2490,9 @@ tdigest_add_double_array_increment(PG_FUNCTION_ARGS)
 		 * t-digest value. Make sure the value was supplied.
 		 */
 		if (PG_ARGISNULL(2))
-			elog(ERROR, "compression value not supplied, but t-digest is NULL");
+			ereport(ERROR,
+					(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+					 errmsg("compression value not supplied, but t-digest is NULL")));
 
 		compression = PG_GETARG_INT32(2);
 
@@ -2516,7 +2549,9 @@ tdigest_union_double_increment(PG_FUNCTION_ARGS)
 
 	/* the flag determines whether the result gets compacted */
 	if (PG_ARGISNULL(2))
-		elog(ERROR, "compact flag must not be NULL");
+		ereport(ERROR,
+				(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+				 errmsg("compact flag must not be NULL")));
 
 	compact = PG_GETARG_BOOL(2);
 
@@ -3897,11 +3932,15 @@ array_to_double(ArrayType *v, const char *what, int *len)
 	 * array is well-formed, it just has nothing in it.
 	 */
 	if (nitems == 0)
-		elog(ERROR, "the array must not be empty");
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("the array must not be empty")));
 
 	/* this is a special-purpose function for single-dimensional arrays */
 	if (ndims != 1)
-		elog(ERROR, "expected a single-dimensional array (dims = %d)", ndims);
+		ereport(ERROR,
+				(errcode(ERRCODE_ARRAY_SUBSCRIPT_ERROR),
+				 errmsg("expected a single-dimensional array (dims = %d)", ndims)));
 
 	element_type = ARR_ELEMTYPE(v);
 
@@ -3910,7 +3949,9 @@ array_to_double(ArrayType *v, const char *what, int *len)
 		elog(ERROR, "array_to_double expects FLOAT8 array");
 
 	if (array_contains_nulls(v))
-		elog(ERROR, "NULL not allowed as %s", what);
+		ereport(ERROR,
+				(errcode(ERRCODE_NULL_VALUE_NOT_ALLOWED),
+				 errmsg("NULL not allowed as %s", what)));
 
 	(*len) = nitems;
 
