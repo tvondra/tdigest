@@ -14,8 +14,11 @@ DATA = tdigest--1.0.0.sql tdigest--1.0.0--1.0.1.sql tdigest--1.0.1--1.2.0.sql \
 	tdigest--1.4.4--1.4.5.sql tdigest--1.4.5--1.4.6.sql tdigest--1.4.6--1.4.7.sql \
 	tdigest--1.4.7--2.0.0-dev.sql
 
+# Both paths have to point to the source tree, to support VPATH builds. A
+# relative --inputdir would be looked up in the build directory (and it
+# overrides the --inputdir=$(srcdir) passed by PGXS).
 REGRESS      = --schedule=$(srcdir)/test/parallel_schedule
-REGRESS_OPTS = --inputdir=test
+REGRESS_OPTS = --inputdir=$(srcdir)/test
 
 PG_CONFIG = pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
