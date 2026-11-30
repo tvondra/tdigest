@@ -1581,9 +1581,26 @@ tdigest_aggstate_to_digest(tdigest_aggstate_t *state, bool compact)
  * chunk of the range to centroids holding a single item - which makes the
  * errors much larger than the compression level suggests.
  *
- * Compacting a digest that is already compacted does not change it, so
- * digests produced by the aggregates (or explicitly compacted) come back the
- * same. The work is not skipped, though - the aggregate state is built from
+ * Compacting a digest that is already compacted usually gives the same
+ * digest, but that is not guaranteed, so nothing may rely on it.
+ *
+ * It should hold as long as no two centroids share a mean. The sort then
+ * has nothing to rearrange, and no centroid can be merged with its neighbor.
+ * The previous compaction stopped growing it precisely because adding even
+ * the first part of that neighbor would exceed the size limit, and that
+ * limit does not depend on the direction of the pass.
+ *
+ * Centroids sharing a mean are a different matter. Each compaction sorts
+ * such a group by count and rebalances it around the median (see
+ * tdigest_sort_centroids), and then merges some of the centroids, which
+ * changes the counts. So the result is not in the order the next compaction
+ * starts from. That one rearranges the group again, and as that changes
+ * which centroids are next to each other, it may also merge centroids the
+ * first one left alone - even with a different mean. Digests built from data
+ * with repeated values do come back different, mostly just with a group
+ * reordered.
+ *
+ * The work is never skipped either - the aggregate state is built from
  * scratch here, so tdigest_compact() cannot take its "nothing to do" exit and
  * sorts and walks the centroids on every call.
  *
