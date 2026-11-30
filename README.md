@@ -3,7 +3,7 @@
 [![make installcheck](https://github.com/tvondra/tdigest/actions/workflows/ci.yml/badge.svg)](https://github.com/tvondra/tdigest/actions/workflows/ci.yml)
 
 > :warning: **Warning**: Version 2.0.0 reworks the API in a significant way,
-> to make it closer to make it simpler, more convenient to use, and similar to
+> to make it simpler, more convenient to use, and similar to
 > [postgresql-hll](https://github.com/citusdata/postgresql-hll). The changes
 > may break some queries, or silently change the behavior. See the section
 > [Upgrading to 2.0.0](#upgrading-to-200) for details about the changes, and
@@ -31,6 +31,7 @@ the fact that t-digests are much more compact when stored on disk.
 * [Incremental updates](#incremental-updates)
 * [Trimmed statistics](#trimmed-statistics)
 * [Upgrading to 2.0.0](#upgrading-to-200)
+* [Installation](#installation)
 * [Functions](#functions)
 * [Notes](#notes)
 * [Security](#security)
@@ -368,10 +369,11 @@ digests produce `NULL`. In all incremental functions, the `p_compact` flag
 itself must not be `NULL`, even for calls that otherwise do nothing.
 
 The functions taking a digest name their arguments with a `p_` prefix, so
-they may also be called using named arguments. (The `tdigest()` aggregates
-are the exception - their arguments have no names and have to be passed
-positionally.) To start a new digest while postponing final compaction, for
-example:
+they may also be called using named arguments. (The arguments of the
+`tdigest()` aggregates are named the same way, but PostgreSQL does not allow
+the named notation in an aggregate call - unless the aggregate is used as a
+window function - so those have to be passed positionally.) To start a new
+digest while postponing final compaction, for example:
 
 ```sql
 SELECT tdigest_add(NULL::tdigest, 42.0,
@@ -796,7 +798,7 @@ SELECT tdigest(t.c, t.a, 100) FROM t
 
 - `p_value` (`double precision`) - values to aggregate
 - `p_count` (`bigint`) - number of occurrences for each value (NULL means one)
-- `p_compression` (`double precision`) - accuracy of the t-digest
+- `p_compression` (`integer`) - accuracy of the t-digest
 
 #### Return value
 
@@ -1018,7 +1020,8 @@ UPDATE p SET d = tdigest_union(p.d, x.d) FROM x;
 
 #### Return value
 
-- a digest (`tdigest`) representing the two input digests merged (and compacted)
+- a digest (`tdigest`) representing the two input digests merged (and
+  compacted, unless `p_compact` is `false`)
 
 
 ### `tdigest_json(p_digest)`
@@ -1057,6 +1060,10 @@ Returns the t-digest as a `double precision[]` array. The function is also
 exposed as a cast from `tdigest` to `double precision[]`. The array contains
 the flags, the total number of items, the compression and the number of
 centroids, followed by a `(mean, count)` pair for each centroid.
+
+All the elements are `double precision` values, including the counts, so
+counts above 2^53 are rounded. Use `tdigest_json` (or the text form of the
+digest) when the exact counts matter.
 
 #### Synopsis
 
