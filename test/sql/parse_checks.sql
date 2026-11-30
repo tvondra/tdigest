@@ -113,3 +113,81 @@ SELECT 'flags 1 count 3 compression 10 centroids 3 (1, 1)'::tdigest;
 
 -- centroid counts not adding up to the total count
 SELECT 'flags 1 count 3 compression 10 centroids 1 (1, 1)'::tdigest;
+
+--
+-- soft errors
+--
+
+-- Since PostgreSQL 16 the caller of an input function may ask for the error
+-- to be saved instead of thrown. That's how pg_input_is_valid() tests a value
+-- without failing, and how COPY skips malformed rows with ON_ERROR ignore -
+-- so the input function must not throw any of the errors above on its own.
+--
+-- Run one value for each error check (and a valid one) through
+-- pg_input_is_valid() and pg_input_error_info(). None of them may raise an
+-- error, and the saved message has to be the one an ordinary cast throws.
+CREATE TABLE tdigest_parse_inputs (id int, v text);
+
+INSERT INTO tdigest_parse_inputs VALUES
+    ( 1, 'flags 1count 3 compression 10 centroids 1 (1, 3)'),
+    ( 2, ' flags 1 count 3 compression 10 centroids 1 (1, 3)'),
+    ( 3, 'flgs 1 count 3 compression 10 centroids 1 (1, 3)'),
+    ( 4, 'flags x count 3 compression 10 centroids 1 (1, 3)'),
+    ( 5, 'flags 1 count 9223372036854775808 compression 10 centroids 1 (1, 3)'),
+    ( 6, 'flags 1 count 3 compression 2147483648 centroids 1 (1, 3)'),
+    ( 7, 'flags 1 count 3 compression 10 centroids 1 (x, 3)'),
+    ( 8, 'flags 1 count 3 compression 10 centroids 1 (1e400, 3)'),
+    ( 9, 'flags 2 count 3 compression 10 centroids 1 (1, 3)'),
+    (10, 'flags 1 count 3 compression 5 centroids 1 (1, 3)'),
+    (11, 'flags 1 count 0 compression 10 centroids 1 (1, 3)'),
+    (12, 'flags 1 count 3 compression 10 centroids 0'),
+    (13, 'flags 1 count 3 compression 10 centroids 101 (1, 3)'),
+    (14, 'flags 1 count 3 compression 10 centroids 1 (NaN, 3)'),
+    (15, 'flags 1 count 3 compression 10 centroids 1 (1, 0)'),
+    (16, 'flags 1 count 3 compression 10 centroids 1 (1, 4)'),
+    (17, 'flags 1 count 9223372036854775807 compression 10 centroids 2 (1, 9223372036854775807) (2, 9223372036854775807)'),
+    (18, 'flags 1 count 1 compression 10 centroids 1 (1, 1) (2, 1)'),
+    (19, 'flags 1 count 3 compression 10 centroids 3 (1, 1)'),
+    (20, 'flags 1 count 3 compression 10 centroids 1 (1, 1)'),
+    (21, 'flags 1 count 3 compression 10 centroids 2 (1, 1) (2, 2)');
+
+-- the message of the error an ordinary cast throws (NULL if there is none)
+CREATE FUNCTION tdigest_parse_error(p_value text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE
+    d tdigest;
+BEGIN
+    d := p_value::tdigest;
+    RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+    RETURN SQLERRM;
+END;
+$$;
+
+-- Older releases have no soft errors (and no pg_input_is_valid), so there
+-- is nothing to test. Fall back to the thrown error there, to get the same
+-- output on all releases.
+SELECT current_setting('server_version_num')::int >= 160000 AS has_soft_errors \gset
+
+\if :has_soft_errors
+CREATE FUNCTION tdigest_parse_soft(p_value text, OUT valid boolean, OUT message text)
+LANGUAGE sql AS $$
+    SELECT pg_input_is_valid(p_value, 'tdigest'),
+           (pg_input_error_info(p_value, 'tdigest')).message;
+$$;
+\else
+CREATE FUNCTION tdigest_parse_soft(p_value text, OUT valid boolean, OUT message text)
+LANGUAGE sql AS $$
+    SELECT tdigest_parse_error(p_value) IS NULL, tdigest_parse_error(p_value);
+$$;
+\endif
+
+SELECT i.id, s.valid,
+       s.message IS NOT DISTINCT FROM tdigest_parse_error(i.v) AS same_as_cast,
+       s.message
+  FROM tdigest_parse_inputs i, LATERAL tdigest_parse_soft(i.v) s
+ ORDER BY i.id;
+
+DROP FUNCTION tdigest_parse_soft(text);
+DROP FUNCTION tdigest_parse_error(text);
+DROP TABLE tdigest_parse_inputs;

@@ -1176,6 +1176,12 @@ Input values must also be finite. The `tdigest()` aggregates and
 filter such values out if the data may contain them. `NULL` values are
 skipped.
 
+An invalid text value of a `tdigest` is reported as a "soft" error on
+PostgreSQL 16 and later. So `pg_input_is_valid('...', 'tdigest')` tests a
+value without raising an error, `pg_input_error_info` says what is wrong
+with it, and `COPY ... (ON_ERROR ignore)` skips the rows with a malformed
+digest (PostgreSQL 17 and later).
+
 The estimates do depend on the order of incoming data, and so may differ
 between runs. This applies especially to parallel queries, for which the
 workers generally see different subsets of data for each run (and build

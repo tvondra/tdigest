@@ -281,6 +281,22 @@ static void tdigest_aggstate_shrink(tdigest_aggstate_t *state);
 
 #endif	/* PG_VERSION_NUM < 150000 */
 
+#if PG_VERSION_NUM < 160000
+/*
+ * Soft error reporting (errsave/ereturn) was added in PostgreSQL 16. Older
+ * releases never ask an input function to save an error instead of throwing
+ * it, so always throw it there.
+ *
+ * XXX Backward compatibility
+ */
+#define ereturn(context, dummy_value, ...)	\
+	do { \
+		(void) (context); \
+		ereport(ERROR, __VA_ARGS__); \
+	} while (0)
+
+#endif	/* PG_VERSION_NUM < 160000 */
+
 /* basic checks on the t-digest (proper sum of counts, ...) */
 static void
 AssertCheckTDigest(tdigest_t *digest)
@@ -2644,15 +2660,18 @@ centroid_cmp(const void *a, const void *b)
  * for the count, where the saturated value is a perfectly valid count, so we
  * can't detect it after the fact. Use strtoll/strtod, which do set errno.
  *
- * All of these advance the pointer past the parsed part on success, and never
- * return on failure.
+ * All of these advance the pointer past the parsed part and return true on
+ * success. On failure the error is reported through ereturn(), which either
+ * throws it (and so never returns), or - if the caller of the input function
+ * asked for a "soft" error, see tdigest_in() - saves it into escontext, in
+ * which case these return false and the pointer is left where it was.
  */
 
 /*
  * Match a literal string, after skipping (optional) leading space.
  */
-static void
-parse_str(char **ptr, const char *value, bool space)
+static bool
+parse_str(char **ptr, const char *value, bool space, Node *escontext)
 {
 	char   *str = *ptr;
 	size_t	len = strlen(value);
@@ -2663,32 +2682,34 @@ parse_str(char **ptr, const char *value, bool space)
 		if (isspace((unsigned char) *str))
 			str++;
 		else
-			ereport(ERROR,
+			ereturn(escontext, false,
 					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 					 errmsg("failed to parse t-digest value, missing space")));
 	}
 
 	/* at this point there must be no whitespace */
 	if (isspace((unsigned char) *str))
-		ereport(ERROR,
+		ereturn(escontext, false,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("failed to parse t-digest value, unexpected space")));
 
 	/* the prefix should match our string */
 	if (strncmp(str, value, len) != 0)
-		ereport(ERROR,
+		ereturn(escontext, false,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("failed to parse t-digest value, expected \"%s\"",
 						value)));
 
 	*ptr = str + len;
+
+	return true;
 }
 
 /*
  * Parse an int64 value, and make sure it's in range.
  */
-static int64
-parse_int64(char **ptr, const char *field)
+static bool
+parse_int64(char **ptr, const char *field, int64 *result, Node *escontext)
 {
 	char   *endptr;
 	int64	value;
@@ -2697,18 +2718,19 @@ parse_int64(char **ptr, const char *field)
 	value = strtoi64(*ptr, &endptr, 10);
 
 	if (endptr == *ptr)
-		ereport(ERROR,
+		ereturn(escontext, false,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("failed to parse %s of a t-digest", field)));
 
 	if (errno == ERANGE)
-		ereport(ERROR,
+		ereturn(escontext, false,
 				(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
 				 errmsg("%s of a t-digest is out of range for bigint", field)));
 
 	*ptr = endptr;
+	*result = value;
 
-	return value;
+	return true;
 }
 
 /*
@@ -2717,24 +2739,31 @@ parse_int64(char **ptr, const char *field)
  * Parse it as int64 first, so that we can range check it before narrowing it
  * down, instead of relying on an implementation-defined narrowing conversion.
  */
-static int32
-parse_int32(char **ptr, const char *field)
+static bool
+parse_int32(char **ptr, const char *field, int32 *result, Node *escontext)
 {
-	int64	value = parse_int64(ptr, field);
+	char   *str = *ptr;
+	int64	value;
+
+	if (!parse_int64(&str, field, &value, escontext))
+		return false;
 
 	if (value < PG_INT32_MIN || value > PG_INT32_MAX)
-		ereport(ERROR,
+		ereturn(escontext, false,
 				(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
 				 errmsg("%s of a t-digest is out of range for integer", field)));
 
-	return (int32) value;
+	*ptr = str;
+	*result = (int32) value;
+
+	return true;
 }
 
 /*
  * Parse a double value, and make sure it's in range.
  */
-static double
-parse_double(char **ptr, const char *field)
+static bool
+parse_double(char **ptr, const char *field, double *result, Node *escontext)
 {
 	char   *endptr;
 	double	value;
@@ -2743,27 +2772,43 @@ parse_double(char **ptr, const char *field)
 	value = strtod(*ptr, &endptr);
 
 	if (endptr == *ptr)
-		ereport(ERROR,
+		ereturn(escontext, false,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("failed to parse %s of a t-digest", field)));
 
 	/* ERANGE may also signal a nonzero subnormal, which we can store. */
 	if ((errno == ERANGE) && ((value == 0.0) || !isfinite(value)))
-		ereport(ERROR,
+		ereturn(escontext, false,
 				(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
 				 errmsg("%s of a t-digest is out of range for double precision",
 						field)));
 
 	*ptr = endptr;
+	*result = value;
 
-	return value;
+	return true;
 }
 
+/*
+ * tdigest_in
+ *		Parse the text representation of a t-digest.
+ *
+ * Invalid input is reported as a "soft" error, i.e. through ereturn() and
+ * the context the function was called with. Usually there is none and the
+ * error is simply thrown. But a caller may ask for the error to be saved
+ * instead (PostgreSQL 16 and later) - that's how pg_input_is_valid() tests
+ * a value without failing, and how COPY skips malformed rows with ON_ERROR.
+ * The function then has to return, and the result does not matter.
+ *
+ * So no error caused by the input may be reported by a plain ereport() here
+ * (or in the parse_ functions), that would defeat the purpose.
+ */
 Datum
 tdigest_in(PG_FUNCTION_ARGS)
 {
 	int			i;
 	char	   *str = PG_GETARG_CSTRING(0);
+	Node	   *escontext = fcinfo->context;
 	tdigest_t  *digest = NULL;
 	size_t		slen;
 
@@ -2771,49 +2816,53 @@ tdigest_in(PG_FUNCTION_ARGS)
 	int32       flags;
 	int64		count,
 				total_count;
-	int			compression;
-	int			ncentroids;
+	int32		compression;
+	int32		ncentroids;
 	char	   *ptr;
 
 	slen = strlen(str);
 
 	ptr = str;
 
-	parse_str(&ptr, "flags", false);
-	flags = parse_int32(&ptr, "flags");
+	if (!parse_str(&ptr, "flags", false, escontext) ||
+		!parse_int32(&ptr, "flags", &flags, escontext))
+		PG_RETURN_NULL();
 
-	parse_str(&ptr, "count", true);
-	count = parse_int64(&ptr, "count");
+	if (!parse_str(&ptr, "count", true, escontext) ||
+		!parse_int64(&ptr, "count", &count, escontext))
+		PG_RETURN_NULL();
 
-	parse_str(&ptr, "compression", true);
-	compression = parse_int32(&ptr, "compression");
+	if (!parse_str(&ptr, "compression", true, escontext) ||
+		!parse_int32(&ptr, "compression", &compression, escontext))
+		PG_RETURN_NULL();
 
-	parse_str(&ptr, "centroids", true);
-	ncentroids = parse_int32(&ptr, "number of centroids");
+	if (!parse_str(&ptr, "centroids", true, escontext) ||
+		!parse_int32(&ptr, "number of centroids", &ncentroids, escontext))
+		PG_RETURN_NULL();
 
 	if ((flags & ~TDIGEST_VALID_FLAGS) != 0)
-		ereport(ERROR,
+		ereturn(escontext, (Datum) 0,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("invalid flags for t-digest")));
 
 	if ((compression < MIN_COMPRESSION) || (compression > MAX_COMPRESSION))
-		ereport(ERROR,
+		ereturn(escontext, (Datum) 0,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("compression for t-digest must be in [%d, %d]",
 						MIN_COMPRESSION, MAX_COMPRESSION)));
 
 	if (count <= 0)
-		ereport(ERROR,
+		ereturn(escontext, (Datum) 0,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("count value for the t-digest must be positive")));
 
 	if (ncentroids <= 0)
-		ereport(ERROR,
+		ereturn(escontext, (Datum) 0,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("number of centroids for the t-digest must be positive")));
 
 	if (ncentroids > BUFFER_SIZE(compression))
-		ereport(ERROR,
+		ereturn(escontext, (Datum) 0,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("number of centroids for the t-digest exceeds buffer size")));
 
@@ -2832,23 +2881,24 @@ tdigest_in(PG_FUNCTION_ARGS)
 
 		CHECK_FOR_INTERRUPTS();
 
-		parse_str(&ptr, "(", true);
-		mean = parse_double(&ptr, "mean of a centroid");
-		parse_str(&ptr, ",", false);
-		count = parse_int64(&ptr, "count of a centroid");
-		parse_str(&ptr, ")", false);
+		if (!parse_str(&ptr, "(", true, escontext) ||
+			!parse_double(&ptr, "mean of a centroid", &mean, escontext) ||
+			!parse_str(&ptr, ",", false, escontext) ||
+			!parse_int64(&ptr, "count of a centroid", &count, escontext) ||
+			!parse_str(&ptr, ")", false, escontext))
+			PG_RETURN_NULL();
 
 		if (!isfinite(mean))
-			ereport(ERROR,
+			ereturn(escontext, (Datum) 0,
 					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 					 errmsg("mean value for all centroids in a t-digest must be valid")));
 
 		if (count <= 0)
-			ereport(ERROR,
+			ereturn(escontext, (Datum) 0,
 					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 					 errmsg("count value for all centroids in a t-digest must be positive")));
 		else if (count > digest->count)
-			ereport(ERROR,
+			ereturn(escontext, (Datum) 0,
 					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 					 errmsg("count value of a centroid exceeds total count")));
 
@@ -2863,7 +2913,7 @@ tdigest_in(PG_FUNCTION_ARGS)
 		 * still cause an issue.
 		 */
 		if (pg_add_s64_overflow(total_count, count, &total_count))
-			ereport(ERROR,
+			ereturn(escontext, (Datum) 0,
 					(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
 					 errmsg("tdigest count overflow")));
 
@@ -2891,12 +2941,12 @@ tdigest_in(PG_FUNCTION_ARGS)
 	 * don't get all the expected centroids (ncentroids too high).
 	 */
 	if (ptr < str + slen)
-		ereport(ERROR,
+		ereturn(escontext, (Datum) 0,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("input t-digest value too long")));
 
 	if (ncentroids != digest->ncentroids)
-		ereport(ERROR,
+		ereturn(escontext, (Datum) 0,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("input t-digest value too short")));
 
@@ -2908,7 +2958,7 @@ tdigest_in(PG_FUNCTION_ARGS)
 
 	/* check that the total matches */
 	if (total_count != digest->count)
-		ereport(ERROR,
+		ereturn(escontext, (Datum) 0,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				 errmsg("total count does not match the data (%lld != %lld)",
 						(long long) total_count, (long long) digest->count)));
