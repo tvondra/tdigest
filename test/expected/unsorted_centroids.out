@@ -308,6 +308,28 @@ SELECT descr,
  group permuted  | t              |             50 |             81 |              0.5 |         500 |          50
 (2 rows)
 
+-- Zeros with a different sign are equal, but not the same value. Both digests
+-- below hold exactly the same centroids, only the (-0, 1) and (0, 1) pair is
+-- swapped. The two compare as equal by mean and by count, but the sort must
+-- not leave them in the order they arrived in - the results (which do show
+-- the sign of a zero) have to be identical.
+WITH d(descr, d) AS (
+    VALUES ('negative zero first', 'flags 1 count 4 compression 100 centroids 4 (-0, 1) (0, 1) (1, 1) (2, 1)'::tdigest),
+           ('positive zero first', 'flags 1 count 4 compression 100 centroids 4 (0, 1) (-0, 1) (1, 1) (2, 1)'::tdigest)
+)
+SELECT descr,
+       tdigest_percentile(d, 0.0) AS "percentile 0",
+       tdigest_percentile(d, ARRAY[0.0, 0.2, 0.3]) AS "percentiles",
+       tdigest_avg(d, 0.0, 0.25) AS "avg 0-0.25",
+       tdigest_avg(d, 0.0, 0.5) AS "avg 0-0.5",
+       (SELECT tdigest(x) FROM (SELECT d) AS s(x)) AS "compacted"
+  FROM d ORDER BY descr;
+        descr        | percentile 0 | percentiles | avg 0-0.25 | avg 0-0.5 |                                compacted                                 
+---------------------+--------------+-------------+------------+-----------+--------------------------------------------------------------------------
+ negative zero first |           -0 | {-0,0,0}    |         -0 |        -0 | flags 1 count 4 compression 100 centroids 4 (-0, 1) (0, 1) (1, 1) (2, 1)
+ positive zero first |           -0 | {-0,0,0}    |         -0 |        -0 | flags 1 count 4 compression 100 centroids 4 (-0, 1) (0, 1) (1, 1) (2, 1)
+(2 rows)
+
 -- The old on-disk format, where the centroids store sums instead of means, is
 -- accepted with the centroids unsorted too. And the sums being sorted does not
 -- mean the means are - all three digests below hold the very same centroids

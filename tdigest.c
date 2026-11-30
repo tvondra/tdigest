@@ -2627,6 +2627,17 @@ tdigest_union_double_increment(PG_FUNCTION_ARGS)
  * In principle, centroids with the same mean represent the same value,
  * but we still need to care about the count to allow rebalancing the
  * centroids later.
+ *
+ * The comparator has to define a total order, i.e. return 0 only for two
+ * centroids that are exactly the same. The sort is what makes the results
+ * independent of the order the centroids arrived in, and centroids the
+ * comparator can't tell apart are left in that order.
+ *
+ * There is one pair of means that are equal without being the same value:
+ * the negative and positive zero. Centroids (-0, n) and (0, n) are not
+ * interchangeable - which of them ends up first decides the sign of the
+ * minimum, of the mean of a merged centroid, of a trimmed mean, ... So order
+ * the negative zero first.
  */
 static int
 centroid_cmp(const void *a, const void *b)
@@ -2648,6 +2659,10 @@ centroid_cmp(const void *a, const void *b)
 		return -1;
 	else if (ca->count > cb->count)
 		return 1;
+
+	/* the same mean and count, but maybe not the same sign of a zero mean */
+	if ((signbit(ma) != 0) != (signbit(mb) != 0))
+		return (signbit(ma) != 0) ? -1 : 1;
 
 	return 0;
 }
