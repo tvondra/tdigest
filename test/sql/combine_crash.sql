@@ -29,9 +29,18 @@ SET min_parallel_table_scan_size = 0;
 EXPLAIN (COSTS OFF)
 SELECT tdigest(d) FROM combine_crash_test;
 
--- stabilize the output (some randomness due to parallelism)
-SET extra_float_digits = 0;
-
-SELECT tdigest(d) FROM combine_crash_test;
+-- The digest itself can't be compared to an expected value. An aggregate
+-- state takes its compression from the first digest it gets, and a combined
+-- state from the first partial state it gets - i.e. from whichever of the
+-- two workers finishes first. That's usually the one with the small digests,
+-- as it has much less work to do, but nothing guarantees that. When the other
+-- one wins, the result has compression 10000 and entirely different centroids.
+--
+-- So check only what does not depend on that order: all the values have to
+-- be there, in a valid digest with one of the two compressions.
+SELECT tdigest_count(d) AS count,
+       tdigest_is_valid(d) AS valid,
+       (d::json->>'compression')::int IN (10, 10000) AS compression_ok
+  FROM (SELECT tdigest(d) AS d FROM combine_crash_test) AS s;
 
 DROP TABLE combine_crash_test;

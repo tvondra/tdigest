@@ -34,12 +34,22 @@ SELECT tdigest(d) FROM combine_crash_test;
                      ->  Seq Scan on combine_crash_test_2
 (8 rows)
 
--- stabilize the output (some randomness due to parallelism)
-SET extra_float_digits = 0;
-SELECT tdigest(d) FROM combine_crash_test;
-                                                                                                                                                                           tdigest                                                                                                                                                                            
---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- flags 1 count 80800 compression 10 centroids 15 (1, 1) (1, 1) (1, 8) (7.51428571428572, 70) (73.1499999999999, 560) (553.977563383441, 4457) (2361.85970535021, 19345) (5389.71486469791, 40465) (7942.99078997343, 10532) (9201.27863855728, 3937) (9702.28774928776, 1053) (9928.82692307693, 312) (9990.64705882353, 51) (9999.28571428571, 7) (10000, 1)
+-- The digest itself can't be compared to an expected value. An aggregate
+-- state takes its compression from the first digest it gets, and a combined
+-- state from the first partial state it gets - i.e. from whichever of the
+-- two workers finishes first. That's usually the one with the small digests,
+-- as it has much less work to do, but nothing guarantees that. When the other
+-- one wins, the result has compression 10000 and entirely different centroids.
+--
+-- So check only what does not depend on that order: all the values have to
+-- be there, in a valid digest with one of the two compressions.
+SELECT tdigest_count(d) AS count,
+       tdigest_is_valid(d) AS valid,
+       (d::json->>'compression')::int IN (10, 10000) AS compression_ok
+  FROM (SELECT tdigest(d) AS d FROM combine_crash_test) AS s;
+ count | valid | compression_ok 
+-------+-------+----------------
+ 80800 | t     | t
 (1 row)
 
 DROP TABLE combine_crash_test;
