@@ -38,68 +38,82 @@ SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.0, 0.1, 0.5, 0.9, 1.0]);
 
 -- out of range values
 SELECT tdigest_percentile(tdigest(1.0, 10), -1.0);
-ERROR:  invalid percentile value -1.000000, should be in [0.0, 1.0]
+ERROR:  invalid percentile value -1, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0, 10), 1.5);
-ERROR:  invalid percentile value 1.500000, should be in [0.0, 1.0]
+ERROR:  invalid percentile value 1.5, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.0, -1.0, 0.5, 0.9, 1.0]);
-ERROR:  invalid percentile value -1.000000, should be in [0.0, 1.0]
+ERROR:  invalid percentile value -1, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.0, 0.1, 0.5, 0.9, 1.5]);
-ERROR:  invalid percentile value 1.500000, should be in [0.0, 1.0]
+ERROR:  invalid percentile value 1.5, should be in [0.0, 1.0]
+-- values just outside the range have to be reported as they are, not rounded
+-- to a value that is actually valid
+SELECT tdigest_percentile(tdigest(1.0, 10), 1.0000001);
+ERROR:  invalid percentile value 1.0000001, should be in [0.0, 1.0]
+SELECT tdigest_percentile(tdigest(1.0, 10), -0.0000001);
+ERROR:  invalid percentile value -1e-07, should be in [0.0, 1.0]
+SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.5, 1.00000000001]);
+ERROR:  invalid percentile value 1.00000000001, should be in [0.0, 1.0]
+SELECT tdigest_avg(tdigest(1.0, 10), 1.0000001, 1.0000002);
+ERROR:  invalid low percentile value 1.0000001, should be in [0.0, 1.0]
+SELECT tdigest_sum(tdigest(1.0, 10), 0.5, 1.0000001);
+ERROR:  invalid high percentile value 1.0000001, should be in [0.0, 1.0]
+SELECT tdigest_avg(tdigest(1.0, 10), 0.30000001, 0.3);
+ERROR:  invalid low/high percentile values 0.30000001/0.3, should be low <= high
 -- NaN
 SELECT tdigest_percentile(tdigest(1.0, 10), 'NaN'::double precision);
-ERROR:  invalid percentile value nan, should be in [0.0, 1.0]
+ERROR:  invalid percentile value NaN, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.0, 'NaN'::double precision, 0.5, 0.9, 1.0]);
-ERROR:  invalid percentile value nan, should be in [0.0, 1.0]
+ERROR:  invalid percentile value NaN, should be in [0.0, 1.0]
 -- infinite values
 SELECT tdigest_percentile(tdigest(1.0, 10), 'infinity'::double precision);
-ERROR:  invalid percentile value inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0, 10), '-infinity'::double precision);
-ERROR:  invalid percentile value -inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value -Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.0, 'infinity'::double precision, 0.5, 0.9, 1.0]);
-ERROR:  invalid percentile value inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.0, '-infinity'::double precision, 0.5, 0.9, 1.0]);
-ERROR:  invalid percentile value -inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value -Infinity, should be in [0.0, 1.0]
 -- more tests
 SELECT tdigest_percentile(tdigest(1.0::double precision, 10), 'NaN'::double precision);
-ERROR:  invalid percentile value nan, should be in [0.0, 1.0]
+ERROR:  invalid percentile value NaN, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0::double precision, 10), '-infinity'::double precision);
-ERROR:  invalid percentile value -inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value -Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0::double precision, 10), 'infinity'::double precision);
-ERROR:  invalid percentile value inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0::double precision, 10), ARRAY[0.5, 'NaN']::double precision[]);
-ERROR:  invalid percentile value nan, should be in [0.0, 1.0]
+ERROR:  invalid percentile value NaN, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0::double precision, 10), ARRAY[0.5, '-infinity']::double precision[]);
-ERROR:  invalid percentile value -inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value -Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile(tdigest(1.0::double precision, 10), ARRAY[0.5, 'infinity']::double precision[]);
-ERROR:  invalid percentile value inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile('flags 1 count 1 compression 10 centroids 1 (1, 1)'::tdigest, 'NaN'::double precision);
-ERROR:  invalid percentile value nan, should be in [0.0, 1.0]
+ERROR:  invalid percentile value NaN, should be in [0.0, 1.0]
 SELECT tdigest_percentile('flags 1 count 1 compression 10 centroids 1 (1, 1)'::tdigest, '-infinity'::double precision);
-ERROR:  invalid percentile value -inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value -Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile('flags 1 count 1 compression 10 centroids 1 (1, 1)'::tdigest, 'infinity'::double precision);
-ERROR:  invalid percentile value inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile('flags 1 count 1 compression 10 centroids 1 (1, 1)'::tdigest,
                           ARRAY[0.5, 'NaN']::double precision[]);
-ERROR:  invalid percentile value nan, should be in [0.0, 1.0]
+ERROR:  invalid percentile value NaN, should be in [0.0, 1.0]
 SELECT tdigest_percentile('flags 1 count 1 compression 10 centroids 1 (1, 1)'::tdigest,
                           ARRAY[0.5, '-infinity']::double precision[]);
-ERROR:  invalid percentile value -inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value -Infinity, should be in [0.0, 1.0]
 SELECT tdigest_percentile('flags 1 count 1 compression 10 centroids 1 (1, 1)'::tdigest,
                           ARRAY[0.5, 'infinity']::double precision[]);
-ERROR:  invalid percentile value inf, should be in [0.0, 1.0]
+ERROR:  invalid percentile value Infinity, should be in [0.0, 1.0]
 -- trim thresholds are checked too
 SELECT tdigest_avg(tdigest(1.0::double precision, 10), 'NaN'::double precision, 1.0);
-ERROR:  invalid low percentile value nan, should be in [0.0, 1.0]
+ERROR:  invalid low percentile value NaN, should be in [0.0, 1.0]
 SELECT tdigest_avg(tdigest(1.0::double precision, 10), '-infinity'::double precision, 1.0);
-ERROR:  invalid low percentile value -inf, should be in [0.0, 1.0]
+ERROR:  invalid low percentile value -Infinity, should be in [0.0, 1.0]
 SELECT tdigest_avg(tdigest(1.0::double precision, 10), 'infinity'::double precision, 1.0);
-ERROR:  invalid low percentile value inf, should be in [0.0, 1.0]
+ERROR:  invalid low percentile value Infinity, should be in [0.0, 1.0]
 SELECT tdigest_sum('flags 1 count 1 compression 10 centroids 1 (1, 1)'::tdigest, 0.0, 'NaN'::double precision);
-ERROR:  invalid high percentile value nan, should be in [0.0, 1.0]
+ERROR:  invalid high percentile value NaN, should be in [0.0, 1.0]
 SELECT tdigest_sum('flags 1 count 1 compression 10 centroids 1 (1, 1)'::tdigest, 0.0, '-infinity'::double precision);
-ERROR:  invalid high percentile value -inf, should be in [0.0, 1.0]
+ERROR:  invalid high percentile value -Infinity, should be in [0.0, 1.0]
 SELECT tdigest_sum('flags 1 count 1 compression 10 centroids 1 (1, 1)'::tdigest, 0.0, 'infinity'::double precision);
-ERROR:  invalid high percentile value inf, should be in [0.0, 1.0]
+ERROR:  invalid high percentile value Infinity, should be in [0.0, 1.0]
 -- validation of input values
 -- input functions must reject NaN / infinity means in various places
 SELECT 'flags 1 count 1 compression 10 centroids 1 (NaN, 1)'::tdigest;

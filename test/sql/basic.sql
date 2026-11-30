@@ -14,6 +14,15 @@ SELECT tdigest_percentile(tdigest(1.0, 10), 1.5);
 SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.0, -1.0, 0.5, 0.9, 1.0]);
 SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.0, 0.1, 0.5, 0.9, 1.5]);
 
+-- values just outside the range have to be reported as they are, not rounded
+-- to a value that is actually valid
+SELECT tdigest_percentile(tdigest(1.0, 10), 1.0000001);
+SELECT tdigest_percentile(tdigest(1.0, 10), -0.0000001);
+SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.5, 1.00000000001]);
+SELECT tdigest_avg(tdigest(1.0, 10), 1.0000001, 1.0000002);
+SELECT tdigest_sum(tdigest(1.0, 10), 0.5, 1.0000001);
+SELECT tdigest_avg(tdigest(1.0, 10), 0.30000001, 0.3);
+
 -- NaN
 SELECT tdigest_percentile(tdigest(1.0, 10), 'NaN'::double precision);
 SELECT tdigest_percentile(tdigest(1.0, 10), ARRAY[0.0, 'NaN'::double precision, 0.5, 0.9, 1.0]);

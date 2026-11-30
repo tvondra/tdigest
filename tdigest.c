@@ -1603,6 +1603,12 @@ tdigest_compacted(tdigest_t *digest)
  * has to be reported by ereport() with a proper error code. A plain elog()
  * would report it as an internal error (XX000), i.e. as something that is
  * not supposed to happen and should be reported as a bug.
+ *
+ * The rejected value is printed by float8out_internal(), i.e. the way a
+ * float8 is printed everywhere else. Formatting it with a fixed number of
+ * decimal places (%f) rounds a value just outside the valid range back into
+ * it, and the message then blames a value that is perfectly fine - 1.0000001
+ * was reported as "invalid percentile value 1.000000".
  */
 
 /* check that the requested percentiles are valid */
@@ -1616,8 +1622,8 @@ check_percentiles(const double *percentiles, int npercentiles)
 		if (!((percentiles[i] >= 0.0) && (percentiles[i] <= 1.0)))
 			ereport(ERROR,
 					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-					 errmsg("invalid percentile value %f, should be in [0.0, 1.0]",
-							percentiles[i])));
+					 errmsg("invalid percentile value %s, should be in [0.0, 1.0]",
+							float8out_internal(percentiles[i]))));
 	}
 }
 
@@ -1636,20 +1642,20 @@ check_trim_values(double low, double high)
 	if (!((low >= 0.0) && (low <= 1.0)))
 		ereport(ERROR,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-				 errmsg("invalid low percentile value %f, should be in [0.0, 1.0]",
-						low)));
+				 errmsg("invalid low percentile value %s, should be in [0.0, 1.0]",
+						float8out_internal(low))));
 
 	if (!((high >= 0.0) && (high <= 1.0)))
 		ereport(ERROR,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-				 errmsg("invalid high percentile value %f, should be in [0.0, 1.0]",
-						high)));
+				 errmsg("invalid high percentile value %s, should be in [0.0, 1.0]",
+						float8out_internal(high))));
 
 	if (low > high)
 		ereport(ERROR,
 				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-				 errmsg("invalid low/high percentile values %f/%f, should be low <= high",
-						low, high)));
+				 errmsg("invalid low/high percentile values %s/%s, should be low <= high",
+						float8out_internal(low), float8out_internal(high))));
 }
 
 /*
