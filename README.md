@@ -713,7 +713,7 @@ The extension then has to be created in each database by a superuser:
 CREATE EXTENSION tdigest;
 ```
 
-The extension is also available on [PGXN](https://pgxn.org/dist/tdigest/),
+The extension is also available on [PGXN](https://pgxn.org/dist/t-digest/),
 and may be installed using the
 [PGXN client](https://pgxn.github.io/pgxnclient/) (e.g. the `pgxnclient`
 package on Debian and Ubuntu), which downloads, builds and installs it:
