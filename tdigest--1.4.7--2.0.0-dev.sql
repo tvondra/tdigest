@@ -140,3 +140,10 @@ CREATE OR REPLACE AGGREGATE tdigest(p_digest tdigest) (
     END IF;
 END;
 $$;
+
+-- recreate the tdigest_deserial function (which was marked as strict
+-- in-place by 69d3a97a, so some systems may be missing that)
+CREATE OR REPLACE FUNCTION tdigest_deserial(a bytea, b internal)
+    RETURNS internal
+    AS 'tdigest', 'tdigest_deserial'
+    LANGUAGE C IMMUTABLE STRICT;
