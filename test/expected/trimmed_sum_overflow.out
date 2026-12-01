@@ -94,9 +94,9 @@ ERROR:  value out of range: overflow
 -- The same thing with the digest built by an aggregate rather than parsed from
 -- a literal, first with an explicit count and then value by value.
 SELECT tdigest_avg(tdigest(1e307::float8, 200::bigint, 10), 0.0, 1.0);
-      tdigest_avg       
-------------------------
- 9.999999999999999e+306
+ tdigest_avg 
+-------------
+      1e+307
 (1 row)
 
 SELECT tdigest_sum(tdigest(1e307::float8, 200::bigint, 10), 0.0, 1.0);
