@@ -1204,9 +1204,9 @@ Security
 --------
 
 If you believe you have found a security vulnerability in this repository,
-please report it using [this form](https://github.com/tvondra/tdigest/security/advisories/new)
-[5] of this GitHub project. This creates a private communication channel
-between the reporter and the maintainers.
+please report it using [this form](https://github.com/tvondra/tdigest/security/advisories/new).
+This creates a private communication channel between the reporter and the
+maintainers.
 
 If you are absolutely unable to or have strong reasons not to use GitHub's
 vulnerability reporting workflow, please reach out to the maintainer at
