@@ -597,7 +597,9 @@ before upgrading.
 
 Quiesce sessions using the extension before replacing the shared library,
 install the 2.0.0 files, and use a fresh database connection for the update
-so it does not retain a previously loaded library. In each database, run:
+so it does not retain a previously loaded library. The upgrade script uses
+PL/pgSQL. If it was removed, run `CREATE EXTENSION plpgsql;` first. In each
+database, run:
 
 ```
 ALTER EXTENSION tdigest UPDATE TO '2.0.0-dev';
@@ -707,7 +709,10 @@ A different installation may be specified using `PG_CONFIG`, e.g.
 `make PG_CONFIG=/path/to/pg_config install`. Installing usually requires
 root privileges (e.g. `sudo make install`).
 
-The extension then has to be created in each database by a superuser:
+The extension then has to be created in each database by a superuser.
+The installation scripts require PL/pgSQL, which PostgreSQL installs by
+default. If it is missing, use `CREATE EXTENSION tdigest CASCADE;` to
+install it as a prerequisite.
 
 ```sql
 CREATE EXTENSION tdigest;
