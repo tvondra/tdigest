@@ -190,7 +190,7 @@ COPY (SELECT int4send(1)
 
 \copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
--- only the valid value should have made it into the table
+-- The initial value and both unsorted digests should have been accepted.
 SELECT s FROM tdigest_dst;
 
 -- exactly as many centroids as fit into the buffer is fine

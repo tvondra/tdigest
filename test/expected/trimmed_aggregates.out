@@ -464,9 +464,8 @@ SELECT lo, hi,
   0.5 |    1 |         500 |          500 |          10
 (6 rows)
 
--- The same through the aggregates, to cover tdigest_trimmed_sum() and
--- tdigest_trimmed_avg() too. All the input values are the same, so the digest
--- is a single centroid no matter how the compaction merges the centroids.
+-- Build the digest with tdigest() instead. Compaction leaves several
+-- centroids with the same mean, so the same range should give the same result.
 SELECT tdigest(10.0::double precision, 10) AS digest
   FROM generate_series(1, 100);
                                                          digest                                                          

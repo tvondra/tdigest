@@ -166,7 +166,7 @@ COPY (SELECT int4send(1)
 \g tdigest.bin
 \copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 ERROR:  total count does not match the data (1 != 3)
--- only the valid value should have made it into the table
+-- The initial value and both unsorted digests should have been accepted.
 SELECT s FROM tdigest_dst;
                             s                             
 ----------------------------------------------------------

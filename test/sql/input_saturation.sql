@@ -51,5 +51,5 @@ SELECT 'flags 1 count 3 compression 2147483648 centroids 1 (1, 3)'::tdigest;
 -- "count value for the t-digest must be positive" check
 SELECT 'flags 1 count -99999999999999999999 compression 10 centroids 1 (1, 3)'::tdigest;
 
--- subnormal means should be accepted (and treated as 0.0)
+-- Nonzero subnormal means should be accepted and preserved.
 SELECT 'flags 1 count 2 compression 10 centroids 2 (1e-320, 1) (2e-320, 1)'::tdigest;

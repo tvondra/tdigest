@@ -239,9 +239,8 @@ SELECT lo, hi,
                (0.25::double precision, 0.75::double precision)) v(lo, hi)
  ORDER BY lo, hi;
 
--- The same through the aggregates, to cover tdigest_trimmed_sum() and
--- tdigest_trimmed_avg() too. All the input values are the same, so the digest
--- is a single centroid no matter how the compaction merges the centroids.
+-- Build the digest with tdigest() instead. Compaction leaves several
+-- centroids with the same mean, so the same range should give the same result.
 SELECT tdigest(10.0::double precision, 10) AS digest
   FROM generate_series(1, 100);
 
