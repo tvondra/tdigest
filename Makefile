@@ -18,7 +18,7 @@ DATA = tdigest--1.0.0.sql tdigest--1.0.0--1.0.1.sql tdigest--1.0.1--1.2.0.sql \
 # relative --inputdir would be looked up in the build directory (and it
 # overrides the --inputdir=$(srcdir) passed by PGXS).
 REGRESS      = --schedule=$(srcdir)/test/parallel_schedule
-REGRESS_OPTS = --inputdir=$(srcdir)/test
+REGRESS_OPTS = --inputdir=$(srcdir)/test --launcher='sh $(srcdir)/test/isolated-psql.sh'
 
 PG_CONFIG = pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)

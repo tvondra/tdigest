@@ -229,9 +229,9 @@ SELECT id, legacy::text::tdigest::bytea = modern::bytea AS text_roundtrip
 -- The same check for tdigest_send()/tdigest_recv().
 CREATE TABLE tdigest_legacy_copy (id bigint, d tdigest);
 COPY (SELECT id, legacy FROM tdigest_legacy_values ORDER BY id)
-  TO '/tmp/tdigest_legacy_format.bin' WITH (FORMAT binary);
-COPY tdigest_legacy_copy
-  FROM '/tmp/tdigest_legacy_format.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
+\copy tdigest_legacy_copy FROM 'tdigest.bin' WITH (FORMAT binary)
 SELECT v.id, c.d::bytea = v.modern::bytea AS binary_roundtrip
   FROM tdigest_legacy_values AS v JOIN tdigest_legacy_copy AS c USING (id)
  ORDER BY v.id;

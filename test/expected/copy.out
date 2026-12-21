@@ -18,11 +18,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 -- export in text and binary formats
-COPY tdigest_src TO '/tmp/tdigest_copy_text.out';
-COPY tdigest_src TO '/tmp/tdigest_copy_binary.out' WITH (FORMAT BINARY);
+\copy tdigest_src TO 'tdigest.txt'
+\copy tdigest_src TO 'tdigest.bin' WITH (FORMAT BINARY)
 -- import in text and binary formats
-COPY tdigest_dst FROM '/tmp/tdigest_copy_text.out';
-COPY tdigest_dst FROM '/tmp/tdigest_copy_binary.out' WITH (FORMAT BINARY);
+\copy tdigest_dst FROM 'tdigest.txt'
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT BINARY)
 -- all imported values have to match the source
 SELECT
   COUNT(*) AS count_all,
@@ -46,6 +46,7 @@ COPY (SELECT int4send(1)                            -- flags
           || int4send(2)                            -- ncentroids
           || float8send(5) || int8send(2::bigint)
           || float8send(1) || int8send(1::bigint))
-  TO '/tmp/tdigest_recv_unsorted.bin' WITH (FORMAT binary);
-COPY tdigest_dst FROM '/tmp/tdigest_recv_unsorted.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 DROP TABLE tdigest_dst;

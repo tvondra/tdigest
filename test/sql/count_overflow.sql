@@ -35,9 +35,10 @@ COPY (SELECT int4send(1)                                  -- flags
           || float8send(3) || int8send(4611686018427387904::bigint)
           || float8send(4) || int8send(4611686018427387904::bigint)
           || float8send(5) || int8send(4611686018427387904::bigint))
-  TO '/tmp/tdigest_count_overflow.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_overflow_test FROM '/tmp/tdigest_count_overflow.bin' WITH (FORMAT binary);
+\copy tdigest_overflow_test FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- a t-digest with a total count of exactly INT64_MAX is still valid, though,
 -- and has to be accepted by both input functions
@@ -49,9 +50,10 @@ COPY (SELECT int4send(1)
           || int4send(2)
           || float8send(1) || int8send(4611686018427387903::bigint)
           || float8send(2) || int8send(4611686018427387904::bigint))
-  TO '/tmp/tdigest_count_overflow.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_overflow_test FROM '/tmp/tdigest_count_overflow.bin' WITH (FORMAT binary);
+\copy tdigest_overflow_test FROM 'tdigest.bin' WITH (FORMAT binary)
 
 SELECT * FROM tdigest_overflow_test;
 

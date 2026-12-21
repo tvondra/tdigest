@@ -19,9 +19,10 @@ COPY (SELECT int4send(1)                            -- flags
           || int4send(2)                            -- ncentroids
           || float8send(1) || int8send(1::bigint)
           || float8send(2) || int8send(2::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 --
 -- sanity checks on the header
@@ -33,9 +34,10 @@ COPY (SELECT int4send(2)
           || int4send(10)
           || int4send(1)
           || float8send(1) || int8send(1::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- compression out of the supported range
 COPY (SELECT int4send(1)
@@ -43,18 +45,20 @@ COPY (SELECT int4send(1)
           || int4send(9)
           || int4send(1)
           || float8send(1) || int8send(1::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 COPY (SELECT int4send(1)
           || int8send(1::bigint)
           || int4send(10001)
           || int4send(1)
           || float8send(1) || int8send(1::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- non-positive total count
 COPY (SELECT int4send(1)
@@ -62,27 +66,30 @@ COPY (SELECT int4send(1)
           || int4send(10)
           || int4send(1)
           || float8send(1) || int8send(1::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- non-positive number of centroids
 COPY (SELECT int4send(1)
           || int8send(1::bigint)
           || int4send(10)
           || int4send(0))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- more centroids than fit into the buffer (10 * compression)
 COPY (SELECT int4send(1)
           || int8send(1::bigint)
           || int4send(10)
           || int4send(101))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 --
 -- sanity checks on the centroids
@@ -94,18 +101,20 @@ COPY (SELECT int4send(1)
           || int4send(10)
           || int4send(1)
           || float8send('NaN') || int8send(1::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 COPY (SELECT int4send(1)
           || int8send(1::bigint)
           || int4send(10)
           || int4send(1)
           || float8send('Infinity') || int8send(1::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- non-positive centroid count
 COPY (SELECT int4send(1)
@@ -113,9 +122,10 @@ COPY (SELECT int4send(1)
           || int4send(10)
           || int4send(1)
           || float8send(1) || int8send(0::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- centroid count exceeding the total count
 COPY (SELECT int4send(1)
@@ -123,9 +133,10 @@ COPY (SELECT int4send(1)
           || int4send(10)
           || int4send(1)
           || float8send(1) || int8send(2::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- centroids not sorted by mean
 COPY (SELECT int4send(1)
@@ -134,9 +145,10 @@ COPY (SELECT int4send(1)
           || int4send(2)
           || float8send(2) || int8send(2::bigint)
           || float8send(1) || int8send(1::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- centroids not sorted by mean, in the old on-disk format storing sums
 -- instead of means (the sums are sorted, but the means are not)
@@ -146,9 +158,10 @@ COPY (SELECT int4send(0)
           || int4send(2)
           || float8send(4) || int8send(1::bigint)
           || float8send(6) || int8send(2::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- centroid counts overflowing the total count
 COPY (SELECT int4send(1)
@@ -157,9 +170,10 @@ COPY (SELECT int4send(1)
           || int4send(2)
           || float8send(1) || int8send(9223372036854775807::bigint)
           || float8send(2) || int8send(9223372036854775807::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 --
 -- sanity checks on the value as a whole
@@ -171,9 +185,10 @@ COPY (SELECT int4send(1)
           || int4send(10)
           || int4send(1)
           || float8send(1) || int8send(1::bigint))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 -- only the valid value should have made it into the table
 SELECT s FROM tdigest_dst;
@@ -187,9 +202,10 @@ COPY (SELECT int4send(1)
           || int4send(100)
           || (SELECT string_agg(float8send(i) || int8send(1::bigint), ''::bytea ORDER BY i)
                 FROM generate_series(1, 100) AS s(i)))
-  TO '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+  TO STDOUT WITH (FORMAT binary)
+\g tdigest.bin
 
-COPY tdigest_dst FROM '/tmp/tdigest_recv_checks.bin' WITH (FORMAT binary);
+\copy tdigest_dst FROM 'tdigest.bin' WITH (FORMAT binary)
 
 SELECT tdigest_count(s), s::json->>'centroids' AS centroids FROM tdigest_dst;
 
