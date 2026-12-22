@@ -85,6 +85,7 @@ typedef struct tdigest_aggstate_t {
 } tdigest_aggstate_t;
 
 static int  centroid_cmp(const void *a, const void *b);
+static int  centroid_cmp_interruptible(const void *a, const void *b);
 
 /*
  * Detoast a tdigest, making sure the result is properly aligned.
@@ -140,6 +141,7 @@ tdigest_detoast(Datum datum)
  */
 #define	BUFFER_SIZE(compression)	(10 * (compression))
 #define	BUFFER_INITIAL_SIZE		16
+#define	SORT_INTERRUPT_THRESHOLD	4096
 #define AssertBounds(index, length) Assert((index) >= 0 && (index) < (length))
 
 #define MIN_COMPRESSION		10
@@ -439,10 +441,12 @@ tdigest_sort_centroids(centroid_t *centroids, int ncentroids, int64 count)
 	int64	next_group;
 	int64	median_count;
 
-	/* sort the whole array before rebalancing equal-mean groups */
-	pg_qsort(centroids,
-			 ncentroids,
-			 sizeof(centroid_t), centroid_cmp);
+	/*
+	 * pg_qsort doesn't check for interrupts. Do so in the comparator for
+	 * large sorts, without paying for a check on every small-buffer merge.
+	 */
+	pg_qsort(centroids, ncentroids, sizeof(centroid_t),
+			 (ncentroids >= SORT_INTERRUPT_THRESHOLD) ? centroid_cmp_interruptible : centroid_cmp);
 
 	/*
 	 * The centroids are sorted by (mean,count). That's fine for centroids up
@@ -2682,6 +2686,18 @@ centroid_cmp(const void *a, const void *b)
 		return (signbit(ma) != 0) ? -1 : 1;
 
 	return 0;
+}
+
+/*
+ * A comparator with CHECK_FOR_INTERRUPTS() calls, used for larger digests. The
+ * checks are cheap, but we still use it only for larger digests where the delay
+ * when handling query cancelation might be significant.
+ */
+static int
+centroid_cmp_interruptible(const void *a, const void *b)
+{
+	CHECK_FOR_INTERRUPTS();
+	return centroid_cmp(a, b);
 }
 
 /*
