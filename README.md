@@ -71,10 +71,18 @@ you might now run
 SELECT tdigest_percentile(tdigest(a, 100), 0.95) FROM t
 ```
 
-and similarly for the variants with an array of percentiles. This should run
+and similarly for the variants with an array of percentiles. This can be
 much faster, as the t-digest does not require sorting all the data and can
-be parallelized. Also, the memory usage is very limited, depending on the
-compression parameter.
+be parallelized.
+
+The compression parameter bounds the centroid buffer **per aggregate
+state**, not per query. A `HashAggregate` can hold many groups at once,
+and parallel workers can each build their own states. Buffers can grow
+after the groups are created, so memory use can substantially exceed
+`work_mem` even with hash aggregation spilling enabled. For many large
+groups, check `EXPLAIN (ANALYZE)` on representative data and compare a
+sorted `GroupAggregate` plan (try `SET LOCAL enable_hashagg = off` in a
+transaction).
 
 
 ## Accuracy
