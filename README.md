@@ -656,10 +656,12 @@ for new columns that should allow compression.
 The `ALTER TYPE` statement changes the default recorded for the type, which
 is what new columns pick up. Columns that already exist keep the storage
 they were created with; an `external` column does not start requesting
-compression automatically. Check for those with
+compression automatically. This query lists `tdigest` columns in ordinary
+tables, partitioned tables and materialized views that are not already
+set to `extended`:
 
 ```sql
-SELECT c.relname, a.attname, a.attstorage
+SELECT c.oid::regclass AS relation, a.attname, a.attstorage
   FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
  WHERE a.atttypid = 'tdigest'::regtype
    AND a.attnum > 0 AND NOT a.attisdropped
@@ -667,7 +669,7 @@ SELECT c.relname, a.attname, a.attstorage
    AND a.attstorage <> 'x';
 ```
 
-and switch the ones worth converting:
+For example, to switch the storage policy of column `p.d`:
 
 ```sql
 ALTER TABLE p ALTER COLUMN d SET STORAGE EXTENDED;
@@ -689,11 +691,6 @@ COMMIT;
 
 This also converts digests in the old sum-based format to the mean-based
 format, just as the input functions normally do.
-
-`ALTER TABLE ... SET STORAGE` has no version restriction, so it is also the
-way to get compressed digests on PostgreSQL 11 and 12, where the type keeps
-its `external` default. The query above lists every `tdigest` column there,
-including ones created after the upgrade.
 
 The change is optional. Nothing breaks if a column is left on `external`
 storage - both representations are readable, and a table can hold a mix of
