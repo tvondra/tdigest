@@ -1,38 +1,36 @@
-drop table if exists t;
-create table t (v double precision);
+-- Run in a fresh session with tdigest installed.
+create temp table accuracy_values (v double precision);
+create temp table accuracy_datasets (ds_name text, ds_sql text);
 
-drop table if exists datasets;
-create table datasets (ds_name text, ds_sql text);
+insert into pg_temp.accuracy_datasets values ('uniform', 'with d as (select pow(random(), 1) as v from generate_series(1,%s))
+insert into pg_temp.accuracy_values select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
 
-insert into datasets values ('uniform', 'with d as (select pow(random(), 1) as v from generate_series(1,%s))
-insert into t select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
+insert into pg_temp.accuracy_datasets values ('pow(2)', 'with d as (select pow(random(), 2) as v from generate_series(1,%s))
+insert into pg_temp.accuracy_values select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
 
-insert into datasets values ('pow(2)', 'with d as (select pow(random(), 2) as v from generate_series(1,%s))
-insert into t select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
+insert into pg_temp.accuracy_datasets values ('pow(4)', 'with d as (select pow(random(), 4) as v from generate_series(1,%s))
+insert into pg_temp.accuracy_values select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
 
-insert into datasets values ('pow(4)', 'with d as (select pow(random(), 4) as v from generate_series(1,%s))
-insert into t select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
+insert into pg_temp.accuracy_datasets values ('pow(0.5)', 'with d as (select pow(random(), 0.5) as v from generate_series(1,%s))
+insert into pg_temp.accuracy_values select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
 
-insert into datasets values ('pow(0.5)', 'with d as (select pow(random(), 0.5) as v from generate_series(1,%s))
-insert into t select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
+insert into pg_temp.accuracy_datasets values ('pow(0.25)', 'with d as (select pow(random(), 0.25) as v from generate_series(1,%s))
+insert into pg_temp.accuracy_values select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
 
-insert into datasets values ('pow(0.25)', 'with d as (select pow(random(), 0.25) as v from generate_series(1,%s))
-insert into t select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
+insert into pg_temp.accuracy_datasets values ('1 - pow(2)', 'with d as (select 1.0 - pow(random(), 2) as v from generate_series(1,%s))
+insert into pg_temp.accuracy_values select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
 
-insert into datasets values ('1 - pow(2)', 'with d as (select 1.0 - pow(random(), 2) as v from generate_series(1,%s))
-insert into t select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
+insert into pg_temp.accuracy_datasets values ('1 - pow(4)', 'with d as (select 1.0 - pow(random(), 4) as v from generate_series(1,%s))
+insert into pg_temp.accuracy_values select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
 
-insert into datasets values ('1 - pow(4)', 'with d as (select 1.0 - pow(random(), 4) as v from generate_series(1,%s))
-insert into t select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
+insert into pg_temp.accuracy_datasets values ('1 - pow(0.5)', 'with d as (select 1.0 - pow(random(), 0.5) as v from generate_series(1,%s))
+insert into pg_temp.accuracy_values select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
 
-insert into datasets values ('1 - pow(0.5)', 'with d as (select 1.0 - pow(random(), 0.5) as v from generate_series(1,%s))
-insert into t select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
-
-insert into datasets values ('1 - pow(0.25)', 'with d as (select 1.0 - pow(random(), 0.25) as v from generate_series(1,%s))
-insert into t select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
+insert into pg_temp.accuracy_datasets values ('1 - pow(0.25)', 'with d as (select 1.0 - pow(random(), 0.25) as v from generate_series(1,%s))
+insert into pg_temp.accuracy_values select v from (select v, generate_series(1, %s + (%s * random())::int) from d) foo');
 
 
-create or replace function test_queries(npercentiles int, p double precision, nvalues int, minvalues int, maxvalues int, out dataset text,
+create or replace function pg_temp.test_queries(npercentiles int, p double precision, nvalues int, minvalues int, maxvalues int, out dataset text,
                                         out simple_random double precision, out simple_asc double precision, out simple_desc double precision,
                                         out preagg_random double precision, out preagg_asc double precision, out preagg_desc double precision,
                                         out simple_asc_cmp double precision, out simple_desc_cmp double precision,
@@ -65,7 +63,7 @@ begin
       select i::double precision / npercentiles as x from generate_series(1,npercentiles) s(i)
     ) foo where x <= p or x > 1.0 - p;
 
-    for d in (select * from datasets order by ds_name) loop
+    for d in (select * from pg_temp.accuracy_datasets order by ds_name) loop
 
         simple_random := 0;
         simple_asc := 0;
@@ -77,21 +75,21 @@ begin
         for run in 1..10 loop
 
             -- rebuild the table
-            execute 'truncate t';
+            execute 'truncate pg_temp.accuracy_values';
             execute format(d.ds_sql, nvalues, minvalues, (maxvalues - minvalues));
-            execute 'analyze t';
+            execute 'analyze pg_temp.accuracy_values';
 
             dataset := d.ds_name;
 
-            select percentile_cont(percs) within group (order by v) into perc_cont_percs from (select * from t) d;
+            select percentile_cont(percs) within group (order by v) into perc_cont_percs from (select * from pg_temp.accuracy_values) d;
 
-            select tdigest_percentile(tdigest(v, 100), percs) into simple_random_percs from (select * from t order by random()) d;
-            select tdigest_percentile(tdigest(v, 100), percs) into simple_asc_percs from (select * from t order by v) d;
-            select tdigest_percentile(tdigest(v, 100), percs) into simple_desc_percs from (select * from t order by v desc) d;
+            select tdigest_percentile(tdigest(v, 100), percs) into simple_random_percs from (select * from pg_temp.accuracy_values order by random()) d;
+            select tdigest_percentile(tdigest(v, 100), percs) into simple_asc_percs from (select * from pg_temp.accuracy_values order by v) d;
+            select tdigest_percentile(tdigest(v, 100), percs) into simple_desc_percs from (select * from pg_temp.accuracy_values order by v desc) d;
 
-            select tdigest_percentile(tdigest(v, c, 100), percs) into preagg_random_percs from (select v, count(*) as c from t group by v order by random()) d;
-            select tdigest_percentile(tdigest(v, c, 100), percs) into preagg_asc_percs from (select v, count(*) as c from t group by v order by v) d;
-            select tdigest_percentile(tdigest(v, c, 100), percs) into preagg_desc_percs from (select v, count(*) as c from t group by v order by v desc) d;
+            select tdigest_percentile(tdigest(v, c, 100), percs) into preagg_random_percs from (select v, count(*) as c from pg_temp.accuracy_values group by v order by random()) d;
+            select tdigest_percentile(tdigest(v, c, 100), percs) into preagg_asc_percs from (select v, count(*) as c from pg_temp.accuracy_values group by v order by v) d;
+            select tdigest_percentile(tdigest(v, c, 100), percs) into preagg_desc_percs from (select v, count(*) as c from pg_temp.accuracy_values group by v order by v desc) d;
 
             select sqrt(sum(pow(a-b,2))) into tmp_simple_random from (select unnest(perc_cont_percs) as a, unnest(simple_random_percs) as b) d;
             select sqrt(sum(pow(a-b,2))) into tmp_simple_asc from (select unnest(perc_cont_percs) as a, unnest(simple_asc_percs) as b) d;
@@ -131,26 +129,26 @@ begin
 end;
 $$;
 
-select * from test_queries(1000, 0.01, 10000, 1, 1);
-select * from test_queries(1000, 0.05, 10000, 1, 1);
-select * from test_queries(1000, 0.1, 10000, 1, 1);
-select * from test_queries(1000, 0.2, 10000, 1, 1);
-select * from test_queries(1000, 0.3, 10000, 1, 1);
-select * from test_queries(1000, 0.4, 10000, 1, 1);
-select * from test_queries(1000, 0.5, 10000, 1, 1);
+select * from pg_temp.test_queries(1000, 0.01, 10000, 1, 1);
+select * from pg_temp.test_queries(1000, 0.05, 10000, 1, 1);
+select * from pg_temp.test_queries(1000, 0.1, 10000, 1, 1);
+select * from pg_temp.test_queries(1000, 0.2, 10000, 1, 1);
+select * from pg_temp.test_queries(1000, 0.3, 10000, 1, 1);
+select * from pg_temp.test_queries(1000, 0.4, 10000, 1, 1);
+select * from pg_temp.test_queries(1000, 0.5, 10000, 1, 1);
 
-select * from test_queries(1000, 0.01, 1000, 10, 20);
-select * from test_queries(1000, 0.05, 1000, 10, 20);
-select * from test_queries(1000, 0.1, 1000, 10, 20);
-select * from test_queries(1000, 0.2, 1000, 10, 20);
-select * from test_queries(1000, 0.3, 1000, 10, 20);
-select * from test_queries(1000, 0.4, 1000, 10, 20);
-select * from test_queries(1000, 0.5, 1000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.01, 1000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.05, 1000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.1, 1000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.2, 1000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.3, 1000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.4, 1000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.5, 1000, 10, 20);
 
-select * from test_queries(1000, 0.01, 10000, 10, 20);
-select * from test_queries(1000, 0.05, 10000, 10, 20);
-select * from test_queries(1000, 0.1, 10000, 10, 20);
-select * from test_queries(1000, 0.2, 10000, 10, 20);
-select * from test_queries(1000, 0.3, 10000, 10, 20);
-select * from test_queries(1000, 0.4, 10000, 10, 20);
-select * from test_queries(1000, 0.5, 10000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.01, 10000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.05, 10000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.1, 10000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.2, 10000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.3, 10000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.4, 10000, 10, 20);
+select * from pg_temp.test_queries(1000, 0.5, 10000, 10, 20);
