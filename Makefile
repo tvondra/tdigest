@@ -1,7 +1,7 @@
 # The version the distribution archive and the release notes are built for.
 # The extension name is not read from META.json - the name there is the PGXN
 # distribution name ("t-digest"), which is not the name of the extension.
-DISTVERSION  = $(shell grep -m 1 '[[:space:]]\{3\}"version":' META.json | \
+DISTVERSION  = $(shell grep -m 1 '[[:space:]]\{3\}"version":' '$(srcdir)/META.json' | \
                sed -e 's/[[:space:]]*"version":[[:space:]]*"\([^"]*\)",\{0,1\}/\1/')
 
 MODULE_big = tdigest
@@ -47,10 +47,11 @@ uninstall-stale:
 		'$(DESTDIR)$(datadir)/extension/$(EXTENSION)--'*.sql
 
 dist:
-	git archive --format zip --prefix=$(EXTENSION)-$(DISTVERSION)/ -o $(EXTENSION)-$(DISTVERSION).zip HEAD
+	git -C '$(srcdir)' archive --format zip --prefix=$(EXTENSION)-$(DISTVERSION)/ \
+		-o '$(CURDIR)/$(EXTENSION)-$(DISTVERSION).zip' HEAD
 
 # The output is tracked, so checkout timestamps do not establish whether its
 # contents match the release selected by META.json.
 .PHONY: latest-changes.md
-latest-changes.md: Changes META.json
-	perl -e 'while (<>) {last if /^(v?\Q${DISTVERSION}\E)/; } print "Changes for v${DISTVERSION}:\n"; while (<>) { last if /^\s*$$/; s/^\s+//; print }' Changes > $@
+latest-changes.md: $(srcdir)/Changes $(srcdir)/META.json
+	perl -e 'while (<>) {last if /^(v?\Q${DISTVERSION}\E)/; } print "Changes for v${DISTVERSION}:\n"; while (<>) { last if /^\s*$$/; s/^\s+//; print }' '$<' > $@
