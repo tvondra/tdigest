@@ -376,17 +376,18 @@ unchanged, so `tdigest_union(NULL, d)` does *not* compact `d`; two `NULL`
 digests produce `NULL`. In all incremental functions, the `p_compact` flag
 itself must not be `NULL`, even for calls that otherwise do nothing.
 
-The functions taking a digest name their arguments with a `p_` prefix, so
-they may also be called using named arguments. (The arguments of the
-`tdigest()` aggregates are named the same way, but PostgreSQL does not allow
-the named notation in an aggregate call - unless the aggregate is used as a
-window function - so those have to be passed positionally.) To start a new
-digest while postponing final compaction, for example:
+The incremental functions accept named arguments with a `p_` prefix.
+For example, to start a new digest while postponing final compaction:
 
 ```sql
 SELECT tdigest_add(NULL::tdigest, 42.0,
                    p_compression => 100, p_compact => false);
 ```
+
+Pass arguments to `tdigest()` positionally. PostgreSQL permits named
+arguments for aggregates only in window calls (`OVER`). The upgrade adds
+the `p_` argument names to the aggregates on PostgreSQL 12 and later;
+on PostgreSQL 11 even window calls must use positional arguments.
 
 
 ## Trimmed statistics
