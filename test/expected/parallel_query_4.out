@@ -373,7 +373,7 @@ FROM (
  990 | t
 (2 rows)
 
--- trimmed aggregates
+-- trimmed statistics over digests built in parallel
 EXPLAIN (COSTS OFF)
 SELECT tdigest_sum(tdigest(v, 100), 0.05, 0.95) FROM test_parallel;
                       QUERY PLAN                      
@@ -385,7 +385,7 @@ SELECT tdigest_sum(tdigest(v, 100), 0.05, 0.95) FROM test_parallel;
                ->  Parallel Seq Scan on test_parallel
 (5 rows)
 
--- trimming nothing has to reproduce the exact sum
+-- compare the untrimmed estimates to the raw sum and average within 1%
 SELECT abs(a - b) / a < 0.01
 FROM (
   SELECT

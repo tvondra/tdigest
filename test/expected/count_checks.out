@@ -1,6 +1,5 @@
 -- Regression test for the count check in tdigest_add_double_count(), the
--- transition function of the aggregates accepting an explicit number of
--- occurrences of a value.
+-- transition function of the tdigest(value, count, compression) aggregate.
 --
 -- A non-NULL count must be positive. A NULL count means one occurrence
 -- of the input value.

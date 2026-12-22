@@ -228,11 +228,11 @@ FROM (
     unnest(tdigest_percentile_of(tdigest(d), ARRAY[950, 990])) AS b
   FROM test_parallel_2) foo;
 
--- trimmed aggregates
+-- trimmed statistics over digests built in parallel
 EXPLAIN (COSTS OFF)
 SELECT tdigest_sum(tdigest(v, 100), 0.05, 0.95) FROM test_parallel;
 
--- trimming nothing has to reproduce the exact sum
+-- compare the untrimmed estimates to the raw sum and average within 1%
 SELECT abs(a - b) / a < 0.01
 FROM (
   SELECT
