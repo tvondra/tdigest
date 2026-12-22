@@ -48,6 +48,7 @@ declare
     preagg_desc_percs double precision[];
     percs double precision[];
     run int;
+    baseline double precision;
     tmp_simple_random double precision;
     tmp_simple_asc double precision;
     tmp_simple_desc double precision;
@@ -107,11 +108,13 @@ begin
 
         end loop;
 
-        simple_asc_cmp := round((simple_asc / simple_random)::numeric, 2);
-        simple_desc_cmp := round((simple_desc / simple_random)::numeric, 2);
-        preagg_random_cmp := round((preagg_random / simple_random)::numeric, 2);
-        preagg_asc_cmp := round((preagg_asc / simple_random)::numeric, 2);
-        preagg_desc_cmp := round((preagg_desc / simple_random)::numeric, 2);
+        -- Relative errors are undefined when the baseline is exact.
+        baseline := nullif(simple_random, 0);
+        simple_asc_cmp := round((simple_asc / baseline)::numeric, 2);
+        simple_desc_cmp := round((simple_desc / baseline)::numeric, 2);
+        preagg_random_cmp := round((preagg_random / baseline)::numeric, 2);
+        preagg_asc_cmp := round((preagg_asc / baseline)::numeric, 2);
+        preagg_desc_cmp := round((preagg_desc / baseline)::numeric, 2);
 
         simple_random := round(simple_random::numeric, 6);
         simple_asc := round(simple_asc::numeric, 6);
