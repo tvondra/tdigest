@@ -89,8 +89,13 @@ transaction).
 
 Functions building t-digests accept a `compression` parameter that controls
 the trade-off between accuracy, digest size, memory use and processing cost.
-Larger values generally retain more, smaller centroids. The accepted range is
-`[10, 10000]`; values outside this range are rejected with an error.
+Larger values generally retain more, smaller centroids.
+
+Use a constant compression in `[10, 10000]` for each group. The raw-value
+aggregates check it only on the first non-`NULL` value in **each aggregate
+state**. In a parallel plan, each worker can start its own state, so an
+invalid setting ignored by a serial plan can cause an error in a worker.
+`tdigest_add` checks compression only when it creates a new digest.
 
 Compression is neither the number of centroids nor an error bound. Accuracy
 depends on the data distribution, input order and history of merging digests.
@@ -773,10 +778,8 @@ from [Advanced usage](#advanced-usage).
 
 ### `tdigest(p_value, p_compression)`
 
-Computes t-digest with the specified accuracy.
-
-The accuracy is taken from the first row with a non-`NULL` value, and ignored
-in later rows, so keep it the same for all rows.
+Builds a t-digest using the compression from the first non-`NULL` input
+in each aggregate state. Later compression arguments are ignored.
 
 #### Synopsis
 
@@ -787,7 +790,7 @@ SELECT tdigest(t.c, 100) FROM t
 #### Parameters
 
 - `p_value` (`double precision`) - values to aggregate
-- `p_compression` (`integer`) - accuracy of the t-digest
+- `p_compression` (`integer`) - compression setting, constant within a group
 
 #### Return value
 
@@ -796,11 +799,9 @@ SELECT tdigest(t.c, 100) FROM t
 
 ### `tdigest(p_value, p_count, p_compression)`
 
-Computes t-digest with the specified accuracy. The values are added with
-as many occurrences as determined by the count parameter.
-
-The accuracy is taken from the first row with a non-`NULL` value, and ignored
-in later rows, so keep it the same for all rows.
+Builds a t-digest with the specified number of occurrences of each value.
+As in the unweighted aggregate, only the first non-`NULL` input in each
+aggregate state determines the compression.
 
 #### Synopsis
 
@@ -812,7 +813,7 @@ SELECT tdigest(t.c, t.a, 100) FROM t
 
 - `p_value` (`double precision`) - values to aggregate
 - `p_count` (`bigint`) - number of occurrences for each value (NULL means one)
-- `p_compression` (`integer`) - accuracy of the t-digest
+- `p_compression` (`integer`) - compression setting, constant within a group
 
 #### Return value
 
