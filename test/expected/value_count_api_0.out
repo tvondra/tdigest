@@ -120,7 +120,7 @@ WITH
 SELECT
     p,
     abs(a - b) < 0.01, -- absolute error tolerance for this data set
-    (CASE WHEN abs(a - b) < 0.1 THEN NULL ELSE (a - b) END) AS err
+    (CASE WHEN abs(a - b) < 0.01 THEN NULL ELSE (a - b) END) AS err
 FROM (
     SELECT
         unnest(ARRAY[0.01, 0.05, 0.1, 0.9, 0.95, 0.99]) AS p,
@@ -147,7 +147,7 @@ WITH
 SELECT
     p,
     abs(a - b) < 0.01, -- absolute error tolerance for this data set
-    (CASE WHEN abs(a - b) < 0.1 THEN NULL ELSE (a - b) END) AS err
+    (CASE WHEN abs(a - b) < 0.01 THEN NULL ELSE (a - b) END) AS err
 FROM (
     SELECT
         unnest(ARRAY[0.01, 0.05, 0.1, 0.9, 0.95, 0.99]) AS p,
