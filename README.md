@@ -44,7 +44,7 @@ the fact that t-digests are much more compact when stored on disk.
 For the basic use case the extension provides an aggregate function building
 the `tdigest` sketch from source data
 
-* `tdigest(value double precision, compression int) -> tdigest`
+* `tdigest(p_value double precision, p_compression int) -> tdigest`
 
 And then several functions processing the digests. The `tdigest_percentile`
 ones can be seen as a replacement of the `percentile_cont` aggregate, while
@@ -206,9 +206,9 @@ To compute a `t-digest`, use the `tdigest` aggregate function. The digests can
 then be stored on disk and later summarized using the `tdigest_percentile`
 functions (with `tdigest` as the first argument).
 
-* `tdigest(value double precision, compression int)`
+* `tdigest(p_value double precision, p_compression int)`
 
-* `tdigest(digest tdigest)`
+* `tdigest(p_digest tdigest)`
 
 * `tdigest_percentile(p_digest tdigest,
                       p_percentile double precision)`
@@ -222,10 +222,10 @@ functions (with `tdigest` as the first argument).
 * `tdigest_percentile_of(p_digest tdigest,
                          p_values double precision[])`
 
-The `tdigest(digest tdigest)` variant is an aggregate merging multiple
+The `tdigest(p_digest tdigest)` variant is an aggregate merging multiple
 pre-computed digests into a single digest, which can be stored again.
 
-The `tdigest(digest tdigest)` aggregate accepts digests with different
+The `tdigest(p_digest tdigest)` aggregate accepts digests with different
 compression settings. Each aggregate state takes its compression from its
 first non-`NULL` digest; with parallel aggregation, the final choice can
 depend on worker and combine order. Use a consistent compression across
@@ -305,11 +305,11 @@ many times), it may be more efficient to partially pre-aggregate the data
 and use an aggregate function that allows specifying the number of
 occurrences for each value. This reduces the number of SQL-function calls.
 
-* `tdigest(value double precision, count bigint, compression int)`
+* `tdigest(p_value double precision, p_count bigint, p_compression int)`
 
-For a non-NULL input value, `count` determines how many times the value is
-added to the digest. A supplied count must be positive; a NULL count means
-one occurrence. NULL input values are skipped.
+For a non-NULL input value, `p_count` determines how many times the value
+is added to the digest. A supplied count must be positive; a NULL count
+means one occurrence. NULL input values are skipped.
 
 
 ## Incremental updates
