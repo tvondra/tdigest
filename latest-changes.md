@@ -4,9 +4,9 @@ aggregate plus plain functions operating on a tdigest value. See the
 "Upgrading to 2.0.0" section in README.md.
 - INCOMPATIBLE: tdigest_percentile(tdigest, ...), tdigest_percentile_of
 (tdigest, ...), tdigest_sum(tdigest, ...) and tdigest_avg(tdigest, ...)
-are now plain functions rather than aggregates. The signatures are
-unchanged, so existing queries keep parsing but change meaning - wrap
-the digest in tdigest() to keep aggregating.
+are now plain functions rather than aggregates. Queries can fail or
+silently return one result per digest. Wrap the digest in tdigest()
+to keep aggregating and move any aggregate modifiers to that call.
 - INCOMPATIBLE: the aggregates taking raw values and a percentile (e.g.
 tdigest_percentile(double precision, int, double precision)) are gone.
 Build a digest with tdigest() and pass it to the plain function.

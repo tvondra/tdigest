@@ -426,9 +426,9 @@ the existing `tdigest()` builder and merge calls are unchanged.
 This development branch installs version `2.0.0-dev`, which is the version
 to use when specifying an explicit upgrade target.
 
-Most of the removed aggregates no longer exist under any signature, so those
-queries fail with `function ... does not exist` and are easy to find. Six do
-not, and those are the dangerous ones.
+Calls to the removed raw-value signatures fail with `function ... does not
+exist`. The six signatures taking a digest still resolve, so a change in
+the result can be harder to spot.
 
 ### Running the upgrade
 
@@ -494,9 +494,20 @@ the digests of each group back into one digest:
 SELECT a, tdigest_percentile(tdigest(d), 0.5) FROM p GROUP BY a;
 ```
 
-A query without a `GROUP BY` keeps working and quietly means something else. It
-used to merge every digest into a single result; now it returns one row per
-digest:
+The same grouping error can occur without `GROUP BY` if another aggregate
+remains in the query. For example, `count(*)` still combines all the rows,
+but `tdigest_percentile` no longer aggregates `d`:
+
+```sql
+-- 1.x
+SELECT count(*), tdigest_percentile(d, 0.5) FROM p;
+
+-- 2.0.0
+SELECT count(*), tdigest_percentile(tdigest(d), 0.5) FROM p;
+```
+
+If nothing else groups the rows, the query can instead succeed and
+quietly return one result per digest:
 
 ```sql
 -- 1.x: one row, the 0.5 percentile of all the digests combined
