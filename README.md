@@ -722,8 +722,9 @@ root privileges (e.g. `sudo make install`).
 
 The extension then has to be created in each database by a superuser.
 The installation scripts require PL/pgSQL, which PostgreSQL installs by
-default. If it is missing, use `CREATE EXTENSION tdigest CASCADE;` to
-install it as a prerequisite.
+default. If it was removed, run `CREATE EXTENSION plpgsql;` first.
+`tdigest` does not depend on PL/pgSQL after installation, so
+`CREATE EXTENSION tdigest CASCADE` will not install it for you.
 
 ```sql
 CREATE EXTENSION tdigest;
