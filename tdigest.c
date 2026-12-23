@@ -2665,8 +2665,8 @@ centroid_cmp(const void *a, const void *b)
 {
 	double	ma, mb;
 
-	centroid_t *ca = (centroid_t *) a;
-	centroid_t *cb = (centroid_t *) b;
+	const centroid_t *ca = (const centroid_t *) a;
+	const centroid_t *cb = (const centroid_t *) b;
 
 	ma = ca->mean;
 	mb = cb->mean;
