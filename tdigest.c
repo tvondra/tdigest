@@ -1441,8 +1441,9 @@ tdigest_update_format(tdigest_t *digest)
  * sorted copy of the digest is returned - we must not sort the digest in place,
  * it might be just a pointer to a data buffer, or something like that.
  *
- * Expects a digest in the new format, i.e. with centroids storing means (see
- * tdigest_update_format).
+ * A digest in the old format, with centroids storing sums, is converted to
+ * the new format storing means first (see tdigest_update_format). So the
+ * result is always in the new format.
  *
  * XXX It's a bit wasteful to do the sort over and over, even for on-disk digests
  * that are perfectly sorted. It should be possible to have a TDIGEST_SORTED flag
