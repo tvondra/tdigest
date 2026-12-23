@@ -535,8 +535,11 @@ tdigest_sort(tdigest_aggstate_t *state)
  * Perform compaction of the t-digest, i.e. merge the centroids as required
  * by the compression parameter.
  *
- * We always keep the data sorted in ascending order. This way we can reuse
- * the sort between compactions, and also when computing the quantiles.
+ * The compacted centroids are always left in ascending order of the mean,
+ * whichever way the pass walked, and the code computing quantiles relies
+ * on that. The sort is not reused between compactions, though. New values
+ * are appended at the end of the buffer, and the next compaction sorts the
+ * whole buffer, including the part that is already sorted.
  *
  * The regular compaction is not guaranteed to make any progress. The size
  * limits are calculated in double, and may end up too low to allow merging any
