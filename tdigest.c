@@ -544,8 +544,13 @@ tdigest_sort(tdigest_aggstate_t *state)
  * makes this very unlikely, but if a compaction still leaves the buffer full,
  * we raise an error rather than continue with a digest that has no room left.
  *
- * XXX Switch the direction regularly, to eliminate possible bias and improve
- * accuracy, as mentioned in the paper.
+ * The direction of the pass alternates between compactions, to eliminate
+ * possible bias and improve accuracy, as mentioned in the paper. The number
+ * of compactions is kept in the aggregate state, and it is not stored in
+ * the digest. A state built from a digest (the incremental API and the
+ * functions calculating percentiles of a digest do that on every call)
+ * therefore starts counting from zero, and its first compaction always
+ * walks backwards.
  *
  * XXX This initially used the k1 scale function, but the implementation was
  * not limiting the number of centroids for some reason (it might have been
