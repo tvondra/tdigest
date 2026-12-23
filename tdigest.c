@@ -142,7 +142,6 @@ tdigest_detoast(Datum datum)
 #define	BUFFER_SIZE(compression)	(10 * (compression))
 #define	BUFFER_INITIAL_SIZE		16
 #define	SORT_INTERRUPT_THRESHOLD	4096
-#define AssertBounds(index, length) Assert((index) >= 0 && (index) < (length))
 
 #define MIN_COMPRESSION		10
 #define MAX_COMPRESSION		10000
