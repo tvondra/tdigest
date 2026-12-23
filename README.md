@@ -979,7 +979,8 @@ UPDATE p SET d = tdigest_add(d, random());
   unchanged
 - `p_compression` (`int`) - required to initialize a digest from a non-`NULL` value;
   ignored for an existing digest (default: `NULL`)
-- `p_compact` (`bool`) - compact at the end of the call (default: true; must not be `NULL`)
+- `p_compact` (`bool`) - compact after adding a non-`NULL` value
+  (default: true; must not be `NULL`)
 
 #### Return value
 
@@ -1003,7 +1004,8 @@ UPDATE p SET d = tdigest_add(d, ARRAY[random(), random(), random()]);
   values; a `NULL` array leaves the digest unchanged
 - `p_compression` (`int`) - required to initialize a digest from a non-`NULL` array;
   ignored for an existing digest (default: `NULL`)
-- `p_compact` (`bool`) - compact at the end of the call (default: true; must not be `NULL`)
+- `p_compact` (`bool`) - compact after adding a non-`NULL` array
+  (default: true; must not be `NULL`)
 
 #### Return value
 
@@ -1028,12 +1030,13 @@ UPDATE p SET d = tdigest_union(p.d, x.d) FROM x;
 
 - `p_digest1` (`tdigest`) - t-digest to update
 - `p_digest2` (`tdigest`) - t-digest to merge into `p_digest1`
-- `p_compact` (`bool`) - compact at the end of the call (default: true; must not be `NULL`)
+- `p_compact` (`bool`) - compact after merging two non-`NULL` digests
+  (default: true; must not be `NULL`)
 
 #### Return value
 
-- a digest (`tdigest`) representing the two input digests merged (and
-  compacted, unless `p_compact` is `false`)
+- the merged digest (`tdigest`), the sole non-`NULL` input unchanged, or
+  `NULL` if both inputs are `NULL`
 
 
 ### `tdigest_json(p_digest)`
