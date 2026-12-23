@@ -2725,7 +2725,11 @@ centroid_cmp_interruptible(const void *a, const void *b)
  */
 
 /*
- * Match a literal string, after skipping (optional) leading space.
+ * Match a literal string.
+ *
+ * If "space" is set, the string has to be preceded by exactly one whitespace
+ * character, which is skipped. Otherwise there must be no whitespace in front
+ * of the string at all.
  */
 static bool
 parse_str(char **ptr, const char *value, bool space, Node *escontext)
