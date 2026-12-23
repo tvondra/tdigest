@@ -46,6 +46,7 @@ uninstall-stale:
 	rm -f '$(DESTDIR)$(datadir)/extension/$(EXTENSION).control' \
 		'$(DESTDIR)$(datadir)/extension/$(EXTENSION)--'*.sql
 
+.PHONY: dist
 dist:
 	git -C '$(srcdir)' archive --format zip --prefix=$(EXTENSION)-$(DISTVERSION)/ \
 		-o '$(CURDIR)/$(EXTENSION)-$(DISTVERSION).zip' HEAD
