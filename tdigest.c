@@ -1040,7 +1040,7 @@ tdigest_compute_rank(int64 count_before, int64 count_at, int64 total_count)
 }
 
 /*
- * Estimate inverse quantiles for values using a t-digest agg state.
+ * Estimate inverse quantiles for values from a prepared digest.
  *
  * Essentially an inverse to tdigest_compute_quantiles.
  *
