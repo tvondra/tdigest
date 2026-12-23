@@ -4,11 +4,17 @@
 SET client_min_messages = 'WARNING';
 CREATE EXTENSION tdigest VERSION '1.0.0';
 ALTER EXTENSION tdigest UPDATE TO '1.4.7';
+-- Reproduce the catalog left by the original 1.0.0 and 1.0.1 scripts.
+ALTER FUNCTION tdigest_deserial(bytea, internal) CALLED ON NULL INPUT;
 ALTER EXTENSION tdigest UPDATE TO '2.0.0-dev';
 SET client_min_messages = 'NOTICE';
 SET extra_float_digits = 0;
 
 \set ECHO all
+
+-- The upgrade must repair the old deserializer even on existing installations.
+SELECT proisstrict FROM pg_proc
+ WHERE oid = 'tdigest_deserial(bytea,internal)'::regprocedure;
 
 -- Set-returning function implementing a simple deterministic PRNG
 
