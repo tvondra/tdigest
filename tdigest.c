@@ -3391,9 +3391,9 @@ tdigest_to_json(PG_FUNCTION_ARGS)
 		if (! (digest->flags & TDIGEST_STORES_MEAN))
 			mean = mean / digest->centroids[i].count;
 
+		/* print the mean as a float8 value, the same as tdigest_out() */
 		tmp = float8out_internal(mean);
 
-		/* don't print insignificant zeroes to the right of decimal point */
 		appendStringInfo(&str, "%s", tmp);
 		pfree(tmp);
 	}
