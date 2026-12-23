@@ -18,11 +18,22 @@ DATA = tdigest--1.0.0.sql tdigest--1.0.0--1.0.1.sql tdigest--1.0.1--1.2.0.sql \
 # relative --inputdir would be looked up in the build directory (and it
 # overrides the --inputdir=$(srcdir) passed by PGXS).
 REGRESS      = --schedule=$(srcdir)/test/parallel_schedule
-REGRESS_OPTS = --inputdir=$(srcdir)/test --launcher='sh $(srcdir)/test/isolated-psql.sh'
+REGRESS_OPTS = --inputdir=$(srcdir)/test
 
 PG_CONFIG = pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
+
+# Run each psql in a private directory (see test/isolated-psql.sh). Tests that
+# run in parallel use the same names for their client-side COPY files, so the
+# launcher has to be there even when REGRESS_OPTS is set on the command line,
+# which replaces the value assigned above. Hence the override.
+#
+# The option goes in front of the other ones, so that a --launcher specified
+# by the user still takes precedence (pg_regress uses the last one). To keep
+# the tests isolated, such a launcher has to start with the script too, e.g.
+# --launcher='sh test/isolated-psql.sh valgrind'.
+override REGRESS_OPTS := --launcher='sh $(srcdir)/test/isolated-psql.sh' $(REGRESS_OPTS)
 
 # Disable FP contraction, if supported, for native code and LLVM bitcode.
 # Append after PGXS so this overrides any earlier -ffp-contract option.
