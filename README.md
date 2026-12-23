@@ -1195,8 +1195,11 @@ precision. The digest does not retain the native precision of `bigint` or
 
 Input values must also be finite. The `tdigest()` aggregates and
 `tdigest_add` raise an error for `NaN`, `Infinity` and `-Infinity`, so
-filter such values out if the data may contain them. `NULL` values are
-skipped.
+filter such values out if the data may contain them. The aggregates skip
+rows where the value or digest is `NULL`. `tdigest_add` ignores a `NULL`
+scalar or array but rejects `NULL` elements inside an array. For a
+nullable column `v`, use
+`array_agg(v) FILTER (WHERE v IS NOT NULL)` to build a batch.
 
 An invalid text value of a `tdigest` is reported as a "soft" error on
 PostgreSQL 16 and later. So `pg_input_is_valid('...', 'tdigest')` tests a
