@@ -3436,10 +3436,10 @@ tdigest_to_json(PG_FUNCTION_ARGS)
  * of centroids) and current number of centroids, followed by a stream of values
  * encoding the centroids in pairs of (mean, count).
  *
- * We make sure to always print mean, even for tdigests in the older format
- * storing sum for centroids. Otherwise the "mean" key would be confusing.
- * But we don't call tdigest_update_format, and instead we simply update the
- * flags and convert the sum/mean values.
+ * We make sure to always return mean, even for tdigests in the older format
+ * storing sum for centroids, so that the array means the same thing for both
+ * formats. But we don't call tdigest_update_format, and instead we simply
+ * update the flags and convert the sum/mean values.
  */
 Datum
 tdigest_to_array(PG_FUNCTION_ARGS)
