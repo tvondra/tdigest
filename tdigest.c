@@ -5,6 +5,8 @@
  * Copyright (C) Tomas Vondra, 2019
  */
 
+#include "postgres.h"
+
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -12,7 +14,6 @@
 #include <ctype.h>
 #include <errno.h>
 
-#include "postgres.h"
 #include "common/int.h"
 #include "libpq/pqformat.h"
 #include "miscadmin.h"
