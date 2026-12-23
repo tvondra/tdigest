@@ -8,8 +8,6 @@
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
-#include <sys/time.h>
-#include <unistd.h>
 #include <limits.h>
 #include <ctype.h>
 #include <errno.h>
