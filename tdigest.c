@@ -1257,7 +1257,7 @@ tdigest_aggstate_enlarge(tdigest_aggstate_t *state)
  * and there's no guarantee it'll ever be used again. Reclaim large, mostly
  * unused allocations, keeping headroom for new centroids.
  *
- * We only do this for large buffers, so that the chunks are allocted as
+ * We only do this for large buffers, so that the chunks are allocated as
  * separate oversized chunks, which means we actually do free() on them,
  * instead of stashing them to a freelist.
  *
